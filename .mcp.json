@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "openseo-selfhost": {
+      "type": "http",
+      "url": "https://open-seo-selfhost.hello8073.workers.dev/mcp",
+      "headersHelper": "/Users/sahildave/.local/bin/openseo-mcp-headers"
+    }
+  }
+}
