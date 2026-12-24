@@ -128,7 +128,7 @@ function toSnapshot(input: unknown, tracked: boolean): SerpSnapshotInput {
     videos: mapVideos(raw.videos),
     aiOverview: {
       present: raw.aiOverviewPresent ?? aiOverview.present ?? false,
-      excerpt: aiOverview.text ?? null,
+      excerpt: aiOverview.text?.slice(0, 5000) ?? null,
     },
   });
 }
