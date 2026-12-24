@@ -93,5 +93,3 @@ roles:
   fixer:
     always: [karpathy-guidelines]
     offer: [diagnosing-bugs]
-  reflector:
-    notes: "Write the reflection and nothing else. Do not update memory files, CLAUDE.md, or any knowledge base; the operator reads the document and decides what to keep."
