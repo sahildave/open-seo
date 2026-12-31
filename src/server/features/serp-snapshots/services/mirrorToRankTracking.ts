@@ -5,7 +5,7 @@ import {
   type SerpSnapshotRow,
 } from "../repositories/SerpSnapshotRepository";
 import { parseSerpSnapshot, type SerpSnapshot } from "./serpSnapshotParsing";
-import { normalizeRankTrackingKeyword } from "@/shared/rank-tracking";
+import { cleanKeywordText } from "@/shared/keyword-text";
 import { findOurResult } from "./serpSnapshotPosition";
 
 export async function mirrorToRankTracking(
@@ -30,14 +30,22 @@ export async function mirrorToRankTracking(
 
   for (const incoming of markets.values()) {
     const { locationCode, languageCode } = incoming[0];
-    const lookup = () =>
-      RankTrackingRepository.getConfigByProjectDomainMarket(
+    const lookup = async () => {
+      const match = await RankTrackingRepository.getConfigByProjectDomainMarket(
         project.id,
         domain,
         locationCode,
         languageCode,
         null,
       );
+      return (
+        match &&
+        RankTrackingRepository.getConfigById({
+          configId: match.id,
+          projectId: project.id,
+        })
+      );
+    };
     let config = await lookup();
     if (!config) {
       try {
@@ -80,7 +88,7 @@ export async function mirrorToRankTracking(
     });
     const captures = rows.map((row) => ({
       ...parseSerpSnapshot(row),
-      keyword: normalizeRankTrackingKeyword(row.keyword),
+      keyword: cleanKeywordText(row.keyword).toLocaleLowerCase(languageCode),
     }));
 
     const devices = new Set(captures.map((s) => s.device));

@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import type { JWTPayload } from "jose";
 import { AppError } from "@/server/lib/errors";
-import { validateTeamDomain } from "@/shared/selfhost-checks";
+import { getValidatedTeamDomain, verifyAccessToken } from "./accessToken";
 import { classifyAccessVerificationError } from "./accessTokenErrors";
 import { ensureSharedWorkspaceOrganization } from "@/server/auth/delegated-organization";
 import {
@@ -10,37 +10,7 @@ import {
 } from "./delegated";
 import type { EnsuredUserContext } from "./types";
 
-const jwksByTeamDomain = new Map<
-  string,
-  ReturnType<typeof createRemoteJWKSet>
->();
-
-function getJwks(teamDomain: string) {
-  const existing = jwksByTeamDomain.get(teamDomain);
-  if (existing) {
-    return existing;
-  }
-
-  const jwks = createRemoteJWKSet(
-    new URL(`${teamDomain}/cdn-cgi/access/certs`),
-  );
-
-  jwksByTeamDomain.set(teamDomain, jwks);
-
-  return jwks;
-}
-
-function getValidatedTeamDomain(teamDomain: string) {
-  const result = validateTeamDomain(teamDomain);
-
-  if (!result.ok) {
-    throw new AppError("AUTH_CONFIG_MISSING", result.message);
-  }
-
-  return result.origin;
-}
-
-async function verifyAccessToken(headers: Headers): Promise<JWTPayload> {
+async function verifyAccessRequest(headers: Headers): Promise<JWTPayload> {
   const teamDomain = env.TEAM_DOMAIN
     ? getValidatedTeamDomain(env.TEAM_DOMAIN)
     : null;
@@ -76,11 +46,10 @@ async function verifyAccessToken(headers: Headers): Promise<JWTPayload> {
   // it here would mislabel a DB outage as an auth-config problem.
   let payload: JWTPayload;
   try {
-    const jwks = getJwks(teamDomain);
-    ({ payload } = await jwtVerify(token, jwks, {
-      issuer: teamDomain,
+    payload = await verifyAccessToken(token, {
+      teamDomain,
       audience: policyAud,
-    }));
+    });
   } catch (error) {
     // The classified AppError carries operator guidance; log the raw jose
     // error too, since it is the only place the underlying cause survives.
@@ -108,13 +77,13 @@ async function resolveAccessUser(
 export async function resolveCloudflareAccessContext(
   headers: Headers,
 ): Promise<EnsuredUserContext> {
-  return resolveAccessUser(await verifyAccessToken(headers));
+  return resolveAccessUser(await verifyAccessRequest(headers));
 }
 
 export async function resolveCloudflareAccessMcpContext(
   headers: Headers,
 ): Promise<EnsuredUserContext> {
-  const payload = await verifyAccessToken(headers);
+  const payload = await verifyAccessRequest(headers);
   if (isServiceToken(payload)) {
     return resolveSharedWorkspaceOwnerContext();
   }
@@ -137,7 +106,7 @@ function isServiceToken(payload: JWTPayload) {
 export async function resolveCloudflareAccessOrganizationId(
   headers: Headers,
 ): Promise<string> {
-  const payload = await verifyAccessToken(headers);
+  const payload = await verifyAccessRequest(headers);
   if (isServiceToken(payload)) {
     return ensureSharedWorkspaceOrganization();
   }

@@ -37,6 +37,10 @@ vi.mock("@/db/runBatch", () => ({
   },
 }));
 
+const lastCheckedAt = async () =>
+  (await client.execute("SELECT last_checked_at FROM rank_tracking_configs"))
+    .rows;
+
 beforeAll(async () => {
   const migrations = sort(
     readdirSync("drizzle/sqlite").filter((file) => file.endsWith(".sql")),
@@ -285,12 +289,6 @@ describe("ingest", () => {
   });
 
   it("sets last checked to the newest run and never moves it backwards", async () => {
-    const lastCheckedAt = async () =>
-      (
-        await client.execute(
-          "SELECT last_checked_at FROM rank_tracking_configs",
-        )
-      ).rows;
     await SerpSnapshotService.ingest(project, [
       snapshot({}),
       snapshot({ collectedAt: "2026-10-02T08:30:00.000Z" }),
