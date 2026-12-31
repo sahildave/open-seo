@@ -108,7 +108,7 @@ test("dashboard shows its setup actions without waiting for site health", async 
   try {
     await page.goto(project);
     await expectFirstResult(
-      page.getByRole("button", { name: "Explore competitor", exact: true }),
+      page.getByRole("button", { name: "Set up audit", exact: true }),
       "Dashboard",
     );
     await expect(page.locator(".o-dash-grid #connect-gsc")).toBeVisible();
