@@ -23,7 +23,7 @@ vi.mock("jose", () => ({
 }));
 vi.mock("@/db", async () => {
   const { drizzle } = await import("drizzle-orm/libsql");
-  const schema = await import("@/db/better-auth-schema");
+  const schema = await import("@/db/schema");
   return { db: drizzle(database.client, { schema }) };
 });
 vi.mock("@/db/d1/client", () => ({ d1Db: null }));

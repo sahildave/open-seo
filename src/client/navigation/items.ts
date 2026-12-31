@@ -1,105 +1,183 @@
 import {
-  Bot,
-  Brain,
-  ClipboardCheck,
-  FileText,
-  LayoutDashboard,
-  TrendingUp,
-} from "lucide-react";
+  ChartLineIcon,
+  ChatCenteredIcon,
+  ChatsCircleIcon,
+  MapPinIcon,
+  ClipboardTextIcon,
+  FileTextIcon,
+  GlobeIcon,
+  SquaresFourIcon,
+  LinkIcon,
+  MagnifyingGlassIcon,
+  TrendUpIcon,
+} from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
+import { SparkScanIcon } from "./SparkScanIcon";
 
-const projectNavItems = [
-  {
-    to: "/p/$projectId" as const,
-    label: "Dashboard",
-    icon: LayoutDashboard,
-    // Without exact matching, the index path is a prefix of every project
-    // route and the Dashboard item would render active everywhere.
-    activeOptions: { exact: true, includeSearch: false },
-  },
-  {
-    to: "/p/$projectId/rank-tracking" as const,
-    label: "Rank Tracking",
-    icon: TrendingUp,
-  },
-  {
-    to: "/p/$projectId/search-performance" as const,
-    label: "GSC Insights",
-    icon: GoogleGlyphMuted,
-  },
-  {
-    to: "/p/$projectId/audit" as const,
-    label: "Site Audit",
-    icon: ClipboardCheck,
-  },
-  {
-    to: "/p/$projectId/reports" as const,
-    label: "Reports",
-    icon: FileText,
-  },
-  {
-    to: "/p/$projectId/context" as const,
-    label: "Context",
-    icon: Brain,
-  },
-] as const;
-
-// Project-independent. Rendered inside the project "AI Tools" group when a project
-// is selected, and on its own (connectNavGroup) when none is.
-const aiNavItem = linkOptions({
-  to: "/ai" as const,
-  label: "Agent setup",
-  icon: Bot,
-});
-
-// Shown only when no project is selected; with a project, Agent setup lives in
-// the "AI Tools" group below.
-export const connectNavGroup = {
-  label: "AI Tools",
-  items: [aiNavItem],
-};
-
-function getProjectNavItems(projectId: string) {
-  return linkOptions(
-    projectNavItems.map((item) => ({
-      ...item,
-      params: { projectId },
-      search: {},
-    })),
-  );
+export enum Tool {
+  Keywords = "Keywords",
+  RankTracking = "Rank Tracking",
+  AiVisibility = "AI Visibility",
 }
 
-// Grouped by scope: "My Site" is the project's own domain (tracked data).
+export const toolTabs = {
+  [Tool.Keywords]: [
+    { label: "Research", to: "/p/$projectId/keywords", icon: null },
+    { label: "Saved Keywords", to: "/p/$projectId/saved", icon: null },
+  ],
+  [Tool.RankTracking]: [
+    {
+      label: "Google Search",
+      to: "/p/$projectId/rank-tracking",
+      icon: MagnifyingGlassIcon,
+    },
+    { label: "Google Maps", to: "/p/$projectId/local-seo", icon: MapPinIcon },
+  ],
+  [Tool.AiVisibility]: [
+    {
+      label: "Research",
+      to: "/p/$projectId/ai-visibility/research",
+      icon: MagnifyingGlassIcon,
+    },
+    {
+      label: "Explorer",
+      to: "/p/$projectId/prompt-explorer",
+      icon: ChatCenteredIcon,
+    },
+    {
+      label: "Tracking",
+      to: "/p/$projectId/ai-visibility",
+      icon: ChartLineIcon,
+    },
+  ],
+} as const;
+
+type TabRoute = (typeof toolTabs)[Tool][number]["to"];
+
+function tabKey(projectId: string, tool: Tool) {
+  return `openseo:tab:${projectId}:${tool}`;
+}
+
+// Only an explicit tab choice changes the sidebar destination. Following a
+// deep link, including a link to another project's report, never changes it.
+export function rememberTab(projectId: string, tool: Tool, to: TabRoute) {
+  try {
+    localStorage.setItem(tabKey(projectId, tool), to);
+  } catch {
+    // Navigation still works when browser storage is unavailable.
+  }
+}
+
+function sidebarDestination(projectId: string, tool: Tool) {
+  const tabs = toolTabs[tool];
+  const initial =
+    tool === Tool.AiVisibility ? "/p/$projectId/ai-visibility" : tabs[0].to;
+  try {
+    const saved = localStorage.getItem(tabKey(projectId, tool));
+    return tabs.find((tab) => tab.to === saved)?.to ?? initial;
+  } catch {
+    return initial;
+  }
+}
+
 // Research and AI Visibility screens are hidden: this self-hosted install has
 // no DataForSEO or OpenRouter key. Their routes stay reachable by URL.
-export function getProjectNavGroups(projectId: string) {
-  const all = getProjectNavItems(projectId);
-  const byPath = (path: (typeof projectNavItems)[number]["to"]) =>
-    all.find((i) => i.to === path)!;
-
+export function getProjectNavGroups(
+  projectId: string,
+  hasAgentAccess: boolean,
+  readOnly = false,
+) {
+  const params = { projectId };
   return [
     {
-      label: "Overview",
-      items: [byPath("/p/$projectId")],
+      label: null,
+      items: linkOptions([
+        {
+          label: "Dashboard",
+          to: "/p/$projectId",
+          params,
+          icon: SquaresFourIcon,
+          activeOptions: { exact: true },
+        },
+        {
+          label: "Agent",
+          to: "/agent",
+          search: { project: projectId },
+          icon: ChatsCircleIcon,
+        },
+        {
+          label: "Reports",
+          to: "/p/$projectId/reports",
+          params,
+          icon: FileTextIcon,
+        },
+      ]).filter(
+        (item) => item.to !== "/agent" || (!readOnly && hasAgentAccess),
+      ),
     },
     {
       label: "My Site",
-      items: [
-        byPath("/p/$projectId/search-performance"),
-        byPath("/p/$projectId/rank-tracking"),
-        byPath("/p/$projectId/audit"),
-      ],
+      items: linkOptions([
+        {
+          label: "Search Console",
+          to: "/p/$projectId/search-performance",
+          params,
+          icon: GoogleGlyphMuted,
+        },
+        {
+          label: Tool.RankTracking,
+          to: sidebarDestination(projectId, Tool.RankTracking),
+          params,
+          icon: TrendUpIcon,
+        },
+        {
+          label: "Site Audit",
+          to: "/p/$projectId/audit",
+          params,
+          icon: ClipboardTextIcon,
+        },
+      ]),
     },
     {
-      label: "AI Tools",
-      items: [
-        byPath("/p/$projectId/reports"),
-        byPath("/p/$projectId/context"),
-        aiNavItem,
-      ],
+      label: "Research",
+      items: linkOptions([
+        {
+          label: Tool.Keywords,
+          to: readOnly
+            ? "/p/$projectId/saved"
+            : sidebarDestination(projectId, Tool.Keywords),
+          params,
+          icon: MagnifyingGlassIcon,
+        },
+        {
+          label: Tool.AiVisibility,
+          to: readOnly
+            ? "/p/$projectId/ai-visibility"
+            : sidebarDestination(projectId, Tool.AiVisibility),
+          params,
+          icon: SparkScanIcon,
+        },
+        {
+          label: "Domain Overview",
+          to: "/p/$projectId/domain",
+          params,
+          icon: GlobeIcon,
+        },
+        {
+          label: "Backlinks",
+          to: "/p/$projectId/backlinks",
+          params,
+          icon: LinkIcon,
+        },
+      ]).filter(
+        (item) =>
+          !readOnly ||
+          item.label === Tool.Keywords ||
+          item.label === Tool.AiVisibility,
+      ),
     },
-  ];
+  ].filter((group) => readOnly || group.label !== "Research");
 }
 
 export const dataforseoHelpLinkOptions = linkOptions({

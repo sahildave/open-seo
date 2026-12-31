@@ -10,6 +10,14 @@ const httpUrl = z
   .max(2048)
   .refine((value) => safeHttpUrl(value) !== null, "Must be an http(s) URL");
 
+function isLanguageTag(value: string) {
+  try {
+    return Intl.getCanonicalLocales(value).length === 1;
+  } catch {
+    return false;
+  }
+}
+
 const shortText = z.string().trim().min(1).max(500);
 
 export const MAX_SNAPSHOTS_PER_INGEST = 50;
@@ -27,6 +35,7 @@ export const serpSnapshotInputSchema = z.object({
     .trim()
     .min(2)
     .max(10)
+    .refine(isLanguageTag, "Must be a language code such as en or zh-CN")
     .nullish()
     .describe("Language code. Defaults to the project's."),
   device: z.enum(["desktop", "mobile"]).default("desktop"),
