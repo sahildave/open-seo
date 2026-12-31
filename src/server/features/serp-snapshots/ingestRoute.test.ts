@@ -28,7 +28,7 @@ vi.mock("@/middleware/ensure-user/hosted", () => ({
 }));
 vi.mock("@/db/d1/client", async () => {
   const { drizzle } = await import("drizzle-orm/libsql");
-  const schema = await import("@/db/d1/schema");
+  const schema = await import("@/db/schema");
   return { d1Db: drizzle(client, { schema }) };
 });
 vi.mock("@/db/pg/client", () => ({ pgDb: null }));
