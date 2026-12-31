@@ -3,7 +3,6 @@ import type { JWTPayload } from "jose";
 import { AppError } from "@/server/lib/errors";
 import { getValidatedTeamDomain, verifyAccessToken } from "./accessToken";
 import { classifyAccessVerificationError } from "./accessTokenErrors";
-import { ensureSharedWorkspaceOrganization } from "@/server/auth/delegated-organization";
 import {
   resolveSharedWorkspaceContext,
   resolveSharedWorkspaceOwnerContext,
@@ -96,19 +95,4 @@ function isServiceToken(payload: JWTPayload) {
     typeof payload.common_name === "string" &&
     payload.common_name.length > 0
   );
-}
-
-// For machine callers of raw API routes (e.g. a collector pushing data): an
-// Access service token's JWT carries `common_name` (the token's client ID) and
-// no user identity. Such a caller has no user row, so it gets the shared
-// workspace's organization only — enough for project-scoped writes. Every
-// other request resolves exactly as resolveCloudflareAccessContext does.
-export async function resolveCloudflareAccessOrganizationId(
-  headers: Headers,
-): Promise<string> {
-  const payload = await verifyAccessRequest(headers);
-  if (isServiceToken(payload)) {
-    return ensureSharedWorkspaceOrganization();
-  }
-  return (await resolveAccessUser(payload)).organizationId;
 }

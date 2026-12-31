@@ -25,6 +25,7 @@ const projectWrites = new Set([
   "delete_report",
   "delete_report_template",
   "delete_site_audit",
+  "ingest_serp_snapshots",
   "pin_rank_tracking_keywords",
   "remove_rank_tracking_keywords",
   "remove_saved_keywords",

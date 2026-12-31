@@ -70,6 +70,7 @@ it("only lets a report run create a private report, even given a public report I
   for (const name of [
     "set_report_sharing",
     "delete_report",
+    "ingest_serp_snapshots",
     "save_keywords",
     "run_site_audit",
     "search_chat_history",

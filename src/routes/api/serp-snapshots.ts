@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 import { getAuthMode } from "@/lib/auth-mode";
-import { resolveCloudflareAccessOrganizationId } from "@/middleware/ensure-user/cloudflareAccess";
+import { canWorkInProjects } from "@/lib/org-permissions";
+import { resolveCloudflareAccessMcpContext } from "@/middleware/ensure-user/cloudflareAccess";
 import { resolveUserContextFromHeaders } from "@/middleware/ensure-user/resolve";
-import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
+import type { EnsuredUserContext } from "@/middleware/ensure-user/types";
+import { ProjectService } from "@/server/features/projects/services/ProjectService";
 import { SerpSnapshotService } from "@/server/features/serp-snapshots/services/SerpSnapshotService";
 import { ingestSerpSnapshotsBodySchema } from "@/types/schemas/serpSnapshots";
 
@@ -12,19 +14,24 @@ import { ingestSerpSnapshotsBodySchema } from "@/types/schemas/serpSnapshots";
 // authenticates as a user (cf-access-token from `cloudflared access token`)
 // or with an Access service token (CF-Access-Client-Id/-Secret) that the
 // Access application's policy admits.
-async function resolveOrganizationId(headers: Headers) {
+async function resolveCaller(headers: Headers): Promise<EnsuredUserContext> {
   if (getAuthMode(env.AUTH_MODE) === "cloudflare_access") {
-    return resolveCloudflareAccessOrganizationId(headers);
+    return resolveCloudflareAccessMcpContext(headers);
   }
-  return (await resolveUserContextFromHeaders(headers)).organizationId;
+  return resolveUserContextFromHeaders(headers);
 }
 
-async function handleSerpSnapshotIngest(request: Request): Promise<Response> {
-  let organizationId: string;
+export async function handleSerpSnapshotIngest(
+  request: Request,
+): Promise<Response> {
+  let caller: EnsuredUserContext;
   try {
-    organizationId = await resolveOrganizationId(request.headers);
+    caller = await resolveCaller(request.headers);
   } catch {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!canWorkInProjects(caller.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const body = ingestSerpSnapshotsBodySchema.safeParse(
@@ -37,10 +44,10 @@ async function handleSerpSnapshotIngest(request: Request): Promise<Response> {
     );
   }
 
-  // One 404 for unknown and foreign projects, so ids can't be probed.
-  const project = await ProjectRepository.getProjectForOrganization(
+  // One 404 for unknown, foreign and unpicked projects, so ids can't be probed.
+  const project = await ProjectService.getAccessibleProject(
+    caller,
     body.data.projectId,
-    organizationId,
   );
   if (!project) {
     return Response.json({ error: "Project not found" }, { status: 404 });
